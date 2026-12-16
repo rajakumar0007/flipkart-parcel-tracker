@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#111111">
+<title>Flipkart Parcel Tracker</title>
+<style>
+:root{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#171717;background:#f4f4f4}
+*{box-sizing:border-box}body{margin:0}header{background:#111;color:#fff;padding:18px 16px}
+h1{font-size:21px;margin:0 0 4px}header p{margin:0;color:#ccc;font-size:13px}
+main{max-width:760px;margin:auto;padding:14px}.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-bottom:14px}
+button,.tab{border:0;border-radius:10px;padding:12px 8px;font-weight:700;background:#e3e3e3;color:#111;cursor:pointer}
+.tab.active,button.primary{background:#111;color:#fff}.panel{display:none;background:white;border:1px solid #ddd;border-radius:14px;padding:15px;margin-bottom:12px}.panel.active{display:block}
+h2{font-size:18px;margin:0 0 12px}.muted{color:#666;font-size:13px;line-height:1.45}
+label{display:block;font-size:13px;font-weight:650;margin:10px 0 5px}
+input,select{width:100%;padding:12px;border:1px solid #bbb;border-radius:9px;font-size:16px;background:white}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.actions button{flex:1;min-width:120px}
+video{width:100%;max-height:300px;background:#111;border-radius:10px;margin-top:10px}
+.result{padding:12px;border-radius:9px;background:#f0f0f0;margin-top:10px;white-space:pre-wrap;overflow-wrap:anywhere}
+.good{border-left:4px solid #16803c}.bad{border-left:4px solid #b42318}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}.stat{background:#eee;border-radius:10px;padding:12px}.stat b{display:block;font-size:23px}
+table{border-collapse:collapse;width:100%;font-size:13px;margin-top:10px}th,td{padding:8px 6px;border-bottom:1px solid #ddd;text-align:left;vertical-align:top}th{background:#eee}
+.small{font-size:12px}.hidden{display:none!important}.warn{background:#fff6df;padding:10px;border-radius:9px;font-size:12px;line-height:1.5}
+@media(max-width:430px){.tabs{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr 1fr}}
+</style></head>
+<body>
+<header><h1>Flipkart Parcel Tracker</h1><p>Order Master · Sold · Return · Search</p></header>
+<main>
+<div class="warn"><b>ध्यान दें:</b> यह शुरुआती वर्जन इस मोबाइल/ब्राउज़र में डेटा सेव करता है। अभी Cloud Sync नहीं है। ब्राउज़र का डेटा साफ करने या फोन बदलने पर रिकॉर्ड मिट सकता है—नियमित CSV बैकअप डाउनलोड करें। कैमरा चलाने के लिए HTTPS वेबसाइट और कैमरा अनुमति जरूरी हो सकती है।</div>
+<div class="tabs">
+<button class="tab active" data-tab="master">Order Master</button><button class="tab" data-tab="sold">Sold Scan</button><button class="tab" data-tab="returns">Return Scan</button><button class="tab" data-tab="search">Search</button>
+</div>
+<section class="panel active" id="master">
+<h2>Flipkart Order Master</h2><p class="muted">हर नए पार्सल का AWB और Order ID यहाँ एक बार दर्ज करें।</p>
+<label>Flipkart Order ID</label><input id="orderId" placeholder="जैसे: ORDER12345">
+<label>AWB / Barcode Number</label><input id="awb" placeholder="जैसे: FMPC6742943602" autocomplete="off">
+<label>Product Name</label><input id="product" placeholder="जैसे: White T-shirt L">
+<div class="grid"><div><label>SKU / Size</label><input id="sku" placeholder="L / SKU"></div><div><label>Quantity</label><input id="qty" type="number" min="1" value="1"></div></div>
+<div class="grid"><div><label>Sale Amount (₹)</label><input id="amount" type="number" min="0" step="0.01" placeholder="0"></div><div><label>Order Date</label><input id="orderDate" type="date"></div></div>
+<div class="actions"><button class="primary" id="saveOrderBtn" onclick="saveOrder()">Save Order</button><button onclick="clearForm()">Clear</button><button onclick="downloadCSV()">CSV Backup</button></div><div id="masterMsg" class="result hidden"></div>
+<p class="muted small" id="masterCount"></p><h2 style="margin-top:18px">Saved Orders — Edit / Delete</h2><div id="orderList"></div>
+</section>
+<section class="panel" id="sold">
+<h2>Sold Scanner</h2><p class="muted">पहले कैमरा चालू करें और लेबल का नीचे वाला लंबा barcode या QR code दिखाएँ।</p>
+<div class="actions"><button class="primary" onclick="startCamera('sold')">Open Camera</button><button onclick="stopCamera()">Stop Camera</button></div>
+<video id="video" playsinline class="hidden"></video>
+<label>या AWB नंबर यहाँ टाइप/स्कैन करें</label><input id="soldInput" placeholder="AWB number" autocomplete="off">
+<button class="primary" style="width:100%;margin-top:10px" onclick="recordScan('sold')">Save Sold Entry</button><div id="soldMsg" class="result hidden"></div>
+</section>
+<section class="panel" id="returns">
+<h2>Return Scanner</h2><p class="muted">Return मोड में कैमरा खोलें और लौटे हुए पार्सल का barcode स्कैन करें।</p>
+<div class="actions"><button class="primary" onclick="startCamera('returns')">Open Camera</button><button onclick="stopCamera()">Stop Camera</button></div>
+<label>या AWB नंबर यहाँ टाइप/स्कैन करें</label><input id="returnInput" placeholder="AWB number" autocomplete="off">
+<button class="primary" style="width:100%;margin-top:10px" onclick="recordScan('returns')">Save Return Entry</button><div id="returnMsg" class="result hidden"></div>
+</section>
+<section class="panel" id="search">
+<h2>Search Parcel</h2><p class="muted">AWB या Order ID से खोजें।</p>
+<input id="searchInput" placeholder="AWB / Order ID लिखें" oninput="doSearch()">
+<div id="searchResults"></div>
+</section>
+<section class="panel" id="dashboard">
+<h2>Summary</h2><div class="grid">
+<div class="stat"><span class="muted">Orders</span><b id="nOrders">0</b></div><div class="stat"><span class="muted">Sold scans</span><b id="nSold">0</b></div>
+<div class="stat"><span class="muted">Return scans</span><b id="nReturn">0</b></div><div class="stat"><span class="muted">Net value (₹)</span><b id="netValue">0</b></div></div>
+<div class="actions"><button onclick="downloadCSV()">Download CSV Backup</button></div>
+</section>
+</main>
+<script>
+const KEY='fk_parcel_tracker_v1';let db=JSON.parse(localStorage.getItem(KEY)||'{"orders":[],"events":[]}');let stream=null,detector=null,scanMode='sold',scanLoop=false,editIndex=-1;
+function persist(){localStorage.setItem(KEY,JSON.stringify(db));render()}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function showMsg(id,msg,ok=true){let e=document.getElementById(id);e.textContent=msg;e.className='result '+(ok?'good':'bad')}
+function clearForm(){['orderId','awb','product','sku','amount'].forEach(x=>document.getElementById(x).value='');document.getElementById('qty').value=1;document.getElementById('orderDate').value='';editIndex=-1;document.getElementById('saveOrderBtn').textContent='Save Order'}
+function saveOrder(){let o={orderId:orderId.value.trim(),awb:awb.value.trim(),platform:'Flipkart',product:product.value.trim(),sku:sku.value.trim(),qty:Number(qty.value||1),amount:Number(amount.value||0),date:orderDate.value};
+if(!o.orderId||!o.awb){showMsg('masterMsg','Order ID और AWB दोनों भरना जरूरी है।',false);return}
+if(db.orders.some((x,i)=>i!==editIndex&&x.awb.toLowerCase()===o.awb.toLowerCase())){showMsg('masterMsg','यह AWB किसी दूसरे ऑर्डर में पहले से मौजूद है।',false);return}
+if(editIndex>=0){let oldAwb=db.orders[editIndex].awb;db.orders[editIndex]=o;if(oldAwb!==o.awb){db.events.forEach(e=>{if(e.awb===oldAwb){e.awb=o.awb;e.orderId=o.orderId}})}persist();showMsg('masterMsg','ऑर्डर अपडेट हो गया।');clearForm()}else{db.orders.push(o);persist();showMsg('masterMsg','Order Master में सेव हो गया। अब Sold या Return में स्कैन कर सकते हैं।');clearForm()}} 
+function editOrder(i){let o=db.orders[i];if(!o)return;editIndex=i;orderId.value=o.orderId;awb.value=o.awb;product.value=o.product||'';sku.value=o.sku||'';qty.value=o.qty||1;amount.value=o.amount||0;orderDate.value=o.date||'';saveOrderBtn.textContent='Update Order';showMsg('masterMsg','Edit mode चालू है। बदलाव करके Update Order दबाएँ।');document.getElementById('master').scrollIntoView({behavior:'smooth',block:'start'})}
+function deleteOrder(i){let o=db.orders[i];if(!o)return;if(!confirm(`क्या आप यह ऑर्डर और इसके सभी Sold/Return scan records हटाना चाहते हैं?\n${o.orderId}\n${o.awb}`))return;db.orders.splice(i,1);db.events=db.events.filter(e=>e.awb!==o.awb);if(editIndex===i)clearForm();persist();showMsg('masterMsg','ऑर्डर और उससे जुड़े scan records डिलीट हो गए।')}
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{stopCamera();document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('.panel').forEach(x=>x.classList.toggle('active',x.id===b.dataset.tab));});
+function recordScan(mode){let id=mode==='sold'?'soldInput':'returnInput',code=document.getElementById(id).value.trim();if(!code){showMsg(mode==='sold'?'soldMsg':'returnMsg','पहले AWB स्कैन या टाइप करें।',false);return}
+let order=db.orders.find(x=>x.awb.toLowerCase()===code.toLowerCase());if(!order){showMsg(mode==='sold'?'soldMsg':'returnMsg','AWB Order Master में नहीं मिला। पहले Order Master में यह AWB और Order ID सेव करें।',false);return}
+let exists=db.events.some(e=>e.awb.toLowerCase()===code.toLowerCase()&&e.type===mode);if(exists){showMsg(mode==='sold'?'soldMsg':'returnMsg','यह AWB इस सेक्शन में पहले ही दर्ज है। Duplicate scan रोका गया।',false);return}
+db.events.push({type:mode,awb:order.awb,orderId:order.orderId,time:new Date().toISOString()});persist();document.getElementById(id).value='';showMsg(mode==='sold'?'soldMsg':'returnMsg',`${mode==='sold'?'SOLD':'RETURN'} दर्ज हुआ।\nOrder ID: ${order.orderId}\nAWB: ${order.awb}\nProduct: ${order.product||'-'}\nQty: ${order.qty}`)}
+async function startCamera(mode){scanMode=mode;let vid=document.getElementById('video');try{if(!('BarcodeDetector'in window)){showMsg(mode==='sold'?'soldMsg':'returnMsg','इस ब्राउज़र में कैमरा barcode scanning उपलब्ध नहीं है। फिलहाल मोबाइल कैमरा ऐप से नंबर पढ़कर नीचे AWB बॉक्स में डालें, या Chrome के अपडेटेड वर्जन में खोलें।',false);return}
+detector=new BarcodeDetector({formats:['qr_code','code_128','code_39','code_93','codabar','ean_13','ean_8','itf','upc_a','upc_e']});stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});vid.srcObject=stream;vid.classList.remove('hidden');await vid.play();scanLoop=true;loopScan()}catch(e){showMsg(mode==='sold'?'soldMsg':'returnMsg','कैमरा नहीं खुला। HTTPS पर खोलें और browser में Camera permission Allow करें। '+e.message,false)}}
+async function loopScan(){let vid=document.getElementById('video');while(scanLoop&&stream){try{let codes=await detector.detect(vid);if(codes.length){let v=codes[0].rawValue;document.getElementById(scanMode==='sold'?'soldInput':'returnInput').value=v;stopCamera();recordScan(scanMode);break}}catch(e){}await new Promise(r=>setTimeout(r,250))}}
+function stopCamera(){scanLoop=false;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}let v=document.getElementById('video');v.pause();v.srcObject=null;v.classList.add('hidden')}
+function doSearch(){let q=searchInput.value.trim().toLowerCase(),out=document.getElementById('searchResults');if(!q){out.innerHTML='';return}
+let matches=db.orders.filter(o=>o.awb.toLowerCase().includes(q)||o.orderId.toLowerCase().includes(q));out.innerHTML=matches.length?matches.map(o=>{let ev=db.events.filter(e=>e.awb===o.awb);return `<div class="result"><b>${esc(o.orderId)}</b><br>AWB: ${esc(o.awb)}<br>Platform: Flipkart<br>Product: ${esc(o.product)}<br>Qty: ${o.qty} · Amount: ₹${o.amount}<br>Status: ${ev.length?ev.map(e=>e.type==='sold'?'SOLD':'RETURN').join(' → '):'Not scanned'}</div>`}).join(''):'<p class="muted">कोई रिकॉर्ड नहीं मिला।</p>'}
+function render(){masterCount.textContent=`कुल ${db.orders.length} ऑर्डर सेव हैं।`;let list=document.getElementById('orderList');if(list){list.innerHTML=db.orders.length?'<table><thead><tr><th>Order / AWB</th><th>Product</th><th>Action</th></tr></thead><tbody>'+db.orders.map((o,i)=>`<tr><td><b>${esc(o.orderId)}</b><br><span class="small">${esc(o.awb)}</span></td><td>${esc(o.product||'-')}<br><span class="small">${esc(o.sku||'')} · Qty ${esc(o.qty)}</span></td><td><button onclick="editOrder(${i})">Edit</button> <button onclick="deleteOrder(${i})">Delete</button></td></tr>`).join('')+'</tbody></table>':'<p class="muted">अभी कोई ऑर्डर सेव नहीं है।</p>';}nOrders.textContent=db.orders.length;nSold.textContent=db.events.filter(e=>e.type==='sold').length;nReturn.textContent=db.events.filter(e=>e.type==='returns').length;
+let soldValue=db.events.filter(e=>e.type==='sold').reduce((s,e)=>s+(db.orders.find(o=>o.awb===e.awb)?.amount||0),0),retValue=db.events.filter(e=>e.type==='returns').reduce((s,e)=>s+(db.orders.find(o=>o.awb===e.awb)?.amount||0),0);netValue.textContent=(soldValue-retValue).toFixed(2)}
+function downloadCSV(){let rows=[['Type','Order ID','AWB','Platform','Product','Qty','Amount','Date/Time']];db.orders.forEach(o=>rows.push(['ORDER',o.orderId,o.awb,'Flipkart',o.product,o.qty,o.amount,o.date]));db.events.forEach(e=>{let o=db.orders.find(x=>x.awb===e.awb)||{};rows.push([e.type,e.orderId,e.awb,'Flipkart',o.product||'',o.qty||'',o.amount||'',e.time])});let csv=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download='Flipkart_Parcel_Backup.csv';a.click();URL.revokeObjectURL(a.href)}
+render();
+</script></body></html>
